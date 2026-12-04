@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Crysomnia</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; min-height: 100%; background: #0D0B17; color: #E6E2F0; }
+  body { font-family: Georgia, "Times New Roman", serif; text-align: center; padding: 18vh 24px 24px; }
+  h1 { font-weight: normal; letter-spacing: 0.18em; font-size: 30px; color: #C9C6D8; margin: 0 0 28px; }
+  p { font-size: 20px; line-height: 1.5; max-width: 30em; margin: 0 auto; }
+  .line { width: 120px; height: 1px; background: #9A86D6; margin: 28px auto; opacity: 0.6; }
+  .small { font-size: 15px; color: #9C96B0; }
+</style>
+</head>
+<body>
+<h1>CRYSOMNIA</h1>
+<p id="msg">You can go back to the game now.</p>
+<div class="line"></div>
+<p class="small" id="sub">You can close this page.</p>
+<script>
+// The page Google / Apple sign-in lands on (Crysomnia, docs/app_open.md section 5). LINK: nothing to do, the game reads
+// the new sign-in when it comes back. SIGN IN on a new phone: the address carries ?h=<the game's random id>&code=<a
+// one-time code>; the page hands the code to the server (crys_handoff_put, publishable key only) and the game, which
+// waits on h, trades it for the session with a secret only the phone has (PKCE). The code alone opens nothing.
+// The page keeps nothing and sends nothing else; it wipes the code from the address bar.
+(async function () {
+  var URL_BASE = "https://rmnpslahswtsyndqxupx.supabase.co";
+  var KEY = "sb_publishable_JS8emhpK3NHImZOfY7KJLQ_43CyD6d1";
+  var q = new URLSearchParams(window.location.search);
+  var frag = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  var msg = document.getElementById("msg");
+  var h = q.get("h");
+  var code = q.get("code");
+  var err = q.get("error_description") || q.get("error") || frag.get("error_description") || frag.get("error");
+  try { window.history.replaceState(null, "", window.location.pathname); } catch (e) {}
+  if (err) {
+    msg.textContent = "Sign-in did not finish (" + err + "). Go back to the game and try again.";
+    return;
+  }
+  if (!h || !code) {
+    return;
+  }
+  msg.textContent = "One moment...";
+  try {
+    var r = await fetch(URL_BASE + "/rest/v1/rpc/crys_handoff_put", {
+      method: "POST",
+      headers: { "apikey": KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ p: { h: h, code: code } })
+    });
+    var j = await r.json();
+    if (j && j.ok) {
+      msg.textContent = "Signed in. Go back to Crysomnia: it opens your account by itself.";
+    } else {
+      msg.textContent = "That did not go through (" + ((j && j.error) || r.status) + "). Go back to the game and try again.";
+    }
+  } catch (e) {
+    msg.textContent = "No connection. Go back to the game and try again.";
+  }
+})();
+</script>
+</body>
+</html>
